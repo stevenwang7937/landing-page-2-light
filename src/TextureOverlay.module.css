@@ -1,0 +1,167 @@
+/* ─────────────────────────────────────────────────────────────────
+   TextureOverlay — 5 texture types + vignette + image-swap
+   ─────────────────────────────────────────────────────────────────
+   Layer order (bottom → top):
+     1. coarseGrain   — medium-scale film grain (fractalNoise, 4 oct)
+     2. dustSpecks    — tiny sparse bright particles (high-freq threshold)
+     3. scratches     — long vertical streaks (directional turbulence)
+     4. lightLeak     — warm horizontal bands (lateral turbulence)
+     5. halation      — blurred organic film-bloom glow
+     6. vignette      — edge burn / uneven exposure
+     7. imageTexture  — swap slot for a real film scan (off by default)
+   ───────────────────────────────────────────────────────────────── */
+
+.overlay {
+  /* ── Intensity knobs ──────────────────────────────────────────── */
+  --coarse-grain-opacity:  0.38;
+  --dust-opacity:          0.30;
+  --scratch-opacity:       0.20;
+  --light-leak-opacity:    0.22;
+  --halation-opacity:      0.50;
+  --vignette-opacity:      0.72;
+
+  /* ── Image texture swap ───────────────────────────────────────── */
+  --texture-url:           none;           /* url('/film-scan.jpg') to activate */
+  --texture-blend:         overlay;        /* overlay | screen | soft-light | multiply */
+  --texture-opacity:       0;
+
+  /* ─────────────────────────────────────────────────────────────── */
+  position: absolute;
+  inset: 0;
+  /* overflow:hidden clips the blur spread of the halation layer     */
+  overflow: hidden;
+  pointer-events: none;
+}
+
+
+/* ── Type 1 · Coarse grain ───────────────────────────────────────
+   fractalNoise at baseFrequency 0.45 (lower = larger grain clumps)
+   with 4 octaves — coarse blobs plus finer detail on top of them.
+   Greyscale via feColorMatrix saturate=0.
+   mix-blend-mode:overlay → darkens shadows, brightens highlights,
+   making the grain read against both bright and dark areas.         */
+.coarseGrain {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='230' height='230'><filter id='cg'><feTurbulence type='fractalNoise' baseFrequency='0.45' numOctaves='4' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='230' height='230' filter='url(%23cg)'/></svg>");
+  background-size: 230px 230px;
+  mix-blend-mode: overlay;
+  opacity: var(--coarse-grain-opacity);
+}
+
+
+/* ── Type 2 · Fine dust specks ───────────────────────────────────
+   fractalNoise at high baseFrequency 0.90 (very fine, 1-2 px grain)
+   with only 2 octaves to keep them crisp rather than blurry.
+   feColorMatrix threshold: A_out = 18×R_in − 14
+   → only pixels where R_in > 0.78 survive as bright white specks.
+   The high threshold keeps them sparse, like real dust on glass.
+   mix-blend-mode:screen → purely additive; the specks glow on darks. */
+.dustSpecks {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='150'><filter id='fd'><feTurbulence type='fractalNoise' baseFrequency='0.90' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 18 0 0 0 -14'/></filter><rect width='150' height='150' filter='url(%23fd)'/></svg>");
+  background-size: 150px 150px;
+  mix-blend-mode: screen;
+  opacity: var(--dust-opacity);
+}
+
+
+/* ── Type 3 · Vertical scratches ────────────────────────────────
+   turbulence (not fractalNoise) with strongly asymmetric frequency:
+     X = 0.72  → fine / frequent variation horizontally → thin columns
+     Y = 0.009 → nearly zero vertical variation → features span full height
+   numOctaves=1 keeps them sharp-edged (no sub-detail blur).
+   feColorMatrix threshold: A_out = 20×R_in − 8 (passes R_in > 0.40)
+   → sparse, sharp, bright vertical lines.
+   mix-blend-mode:screen → they add light like real film-base scratches
+   catching a projector beam.                                          */
+.scratches {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='vs'><feTurbulence type='turbulence' baseFrequency='0.72 0.009' numOctaves='1' seed='4'/><feColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 20 0 0 0 -8'/></filter><rect width='320' height='320' filter='url(%23vs)'/></svg>");
+  background-size: 320px 320px;
+  mix-blend-mode: screen;
+  opacity: var(--scratch-opacity);
+}
+
+
+/* ── Type 4 · Horizontal light leak ─────────────────────────────
+   turbulence with the OPPOSITE asymmetry to scratches:
+     X = 0.009 → near-zero horizontal variation → features span full width
+     Y = 0.55  → moderate vertical variation → thin horizontal bands
+   numOctaves=2, seed=11 for a different random sequence.
+   feColorMatrix tints output amber/orange (R=1, G=0.55, B=0.1)
+   with threshold A_out = 12×R_in − 7 (passes R_in > 0.58).
+   → sparse warm streaks crossing the strips like a film light leak.
+   mix-blend-mode:screen → purely additive warm light.                 */
+.lightLeak {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'><filter id='hl'><feTurbulence type='turbulence' baseFrequency='0.009 0.55' numOctaves='2' seed='11'/><feColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 0.55 0 0 0 0 0.1 12 0 0 0 -7'/></filter><rect width='400' height='400' filter='url(%23hl)'/></svg>");
+  background-size: 400px 400px;
+  mix-blend-mode: screen;
+  opacity: var(--light-leak-opacity);
+}
+
+
+/* ── Type 5 · Halation / bloom ───────────────────────────────────
+   Two overlapping radial gradients at different positions simulate
+   the characteristic soft glow of film halation (light scattering
+   in the film base around bright areas):
+     • Primary blob: upper-right, warm amber, large spread
+     • Secondary blob: lower-left, deep red-orange, smaller
+   filter:blur(30px) makes the glow organic and imprecise.
+   inset:-40px gives the blur room to fade naturally at the edges
+   without a hard clip — the parent overflow:hidden then catches it.
+   mix-blend-mode:screen → only adds warm light, never darkens.       */
+.halation {
+  position: absolute;
+  inset: -40px;
+  background:
+    radial-gradient(ellipse 60% 40% at 68% 28%, rgba(255, 165, 35, 0.50)  0%, transparent 100%),
+    radial-gradient(ellipse 35% 30% at 28% 74%, rgba(190,  45, 10, 0.30)  0%, transparent 100%);
+  filter: blur(30px);
+  mix-blend-mode: screen;
+  opacity: var(--halation-opacity);
+}
+
+
+/* ── Vignette (uneven exposure / edge burn) ──────────────────────
+   Off-centre ellipse (50% / 42%) so the dark falloff is asymmetric,
+   imitating uneven scanner or enlarger illumination.
+   Two-stop radial gradient: transparent centre → mid-dark → near-black.
+   mix-blend-mode:multiply → pure luminosity darkening, no colour shift. */
+.vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    transparent                 25%,
+    rgba(0, 0, 0, 0.28)         55%,
+    rgba(0, 0, 0, 0.68)        100%
+  );
+  mix-blend-mode: multiply;
+  opacity: var(--vignette-opacity);
+}
+
+
+/* ── Image texture swap ──────────────────────────────────────────
+   Off by default (--texture-opacity: 0).
+   To activate:
+     --texture-url:     url('/film-scan.jpg');
+     --texture-opacity: 0.5;
+   Good blend modes to try:
+     overlay    → high contrast, punchy colours
+     soft-light → subtle, preserves underlying detail
+     screen     → additive highlight texture
+     multiply   → shadow and dark detail                              */
+.imageTexture {
+  position: absolute;
+  inset: 0;
+  background-image: var(--texture-url);
+  background-size: cover;
+  background-position: center;
+  mix-blend-mode: var(--texture-blend);
+  opacity: var(--texture-opacity);
+}

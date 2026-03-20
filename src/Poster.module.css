@@ -1,0 +1,212 @@
+/* ─────────────────────────────────────────────────────────────────
+   Poster — Step 2: Horizontal Strip System
+   ─────────────────────────────────────────────────────────────────
+   Tuneable variables are all at the top of .poster.
+   The gradient definition is shared via the --gradient custom property
+   so you only need to change colors in one place.
+   ───────────────────────────────────────────────────────────────── */
+
+.poster {
+  /* ── Palette ───────────────────────────────────────────────────── */
+  --color-far-left:   #0a0005;   /* near-black with a hint of deep violet */
+  --color-dark-red:   #5c0010;   /* dark crimson */
+  --color-red:        #b8001f;   /* vivid red */
+  --color-red-orange: #d93a00;   /* red-orange transition */
+  --color-orange:     #e86200;   /* deep orange */
+  --color-amber:      #f0a500;   /* amber / warm highlight */
+  --color-near-white: #fde8c8;   /* warm off-white glow */
+
+  /* ── Strip system ──────────────────────────────────────────────── */
+  --strip-gap:   2px;    /* gap between bands */
+  --strip-width: 70vw;   /* how wide the strip column is */
+  --strip-left:  45vw;   /* left edge — shifted left, column centred around ~48% of screen */
+
+  /* ─────────────────────────────────────────────────────────────── */
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── Hero text ───────────────────────────────────────────────────── */
+.heroText {
+  position: absolute;
+  left: 7%;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-width: 36vw;
+  z-index: 10;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.heroEyebrow {
+  font-size: clamp(0.9rem, 2.2vw, 1.25rem);
+  font-weight: 300;
+  letter-spacing: 0.45em;
+  color: #b89060;
+  opacity: 0.6;
+  text-transform: uppercase;
+  margin-bottom: 1.4rem;
+}
+
+.heroTitle {
+  font-size: clamp(3.8rem, 10vw, 7rem);
+  font-weight: 200;
+  letter-spacing: 0.22em;
+  line-height: 0.9;
+  text-transform: uppercase;
+  color: #f0ddb8;
+  text-shadow:
+    0 0 60px rgba(240, 165, 0, 0.18),
+    0 0 120px rgba(200, 80, 0, 0.1);
+  margin: 0;
+}
+
+.heroSub {
+  font-size: clamp(0.9rem, 2.2vw, 1.25rem);
+  font-weight: 300;
+  letter-spacing: 0.75em;
+  text-transform: uppercase;
+  color: #c8a070;
+  opacity: 0.75;
+  margin-top: 0.5rem;
+  margin-left: 0.12em;
+}
+
+.heroDivider {
+  width: 2.5rem;
+  height: 1px;
+  background: linear-gradient(to right, #b87830, transparent);
+  margin: 1.6rem 0;
+  opacity: 0.5;
+}
+
+.heroMenuBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(0.85rem, 2vw, 1.15rem);
+  font-weight: 200;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: #d4b88a;
+  opacity: 0.6;
+  transition: opacity 0.3s ease;
+}
+
+.heroMenuBtn:hover {
+  opacity: 1;
+}
+
+.heroMenuBtn svg {
+  width: 0.75em;
+  height: 0.75em;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+  flex-shrink: 0;
+}
+
+/* ── Strips container ────────────────────────────────────────────── */
+/* Fills the poster and stacks strips vertically.
+   Each strip's flex value (set via inline style) determines its height
+   as a fraction of the total poster height.                          */
+.stripsContainer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--strip-left);
+  width: var(--strip-width);
+  display: flex;
+  flex-direction: column;
+  gap: var(--strip-gap);
+}
+
+
+/* ── Individual strip ────────────────────────────────────────────── */
+/* Acts purely as a clipping window — its overflow:hidden traps the
+   shifted gradient inside so nothing bleeds into adjacent strips.   */
+.strip {
+  position: relative;
+  overflow: hidden;
+  /* flex value supplied via inline style (the heightFrac number)     */
+  flex-shrink: 0;
+  width: 60%;
+  margin-left: auto;
+  /* Fade both horizontal edges to transparent — more robust than
+     colour-matched inner shadows since it's background-agnostic     */
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 12%,
+    black 88%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 12%,
+    black 88%,
+    transparent 100%
+  );
+}
+
+/* ── Gradient layers inside each strip ───────────────────────────── */
+/* Dark base sitting beneath all animated gradient layers             */
+.stripBase {
+  position: absolute;
+  inset: 0;
+  background-color: #0a0003;
+}
+
+/* One div per radial light source — animated independently so each
+   twinkles at its own pace and phase.
+   opacity + scale give the illusion of a glow breathing in and out.
+   mix-blend-mode: screen means dimming one layer never darkens others. */
+.stripGradientLayer {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  animation: twinkle ease-in-out infinite;
+  /* animationDuration + animationDelay supplied per-layer via inline style */
+}
+
+@keyframes twinkle {
+  0%   { opacity: 1; }
+  50%  { opacity: 0.45; }
+  100% { opacity: 1; }
+}
+
+.stripTextureOverlay {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+/* Oversized so the image still covers the strip after rotation */
+.stripTextureOverlayRotated {
+  position: absolute;
+  width: 300%;
+  height: 400%;
+  top: -50%;
+  left: -50%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.75;
+  pointer-events: none;
+}
